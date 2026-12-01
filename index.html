@@ -67,6 +67,7 @@ select.l3{border-color:var(--grn);color:var(--ink);background:color-mix(in srgb,
   <div class="links">
     <button class="btn ghost" id="bulkBtn" type="button">Colar lista de nomes</button>
     <button class="btn ghost" id="xlsxBtn" type="button">Baixar Excel</button>
+    <button class="btn ghost" id="gsBtn" type="button">Copiar p/ Google Planilhas</button>
     <button class="btn ghost" id="csvBtn" type="button">Baixar CSV</button>
     <button class="btn ghost" id="impBtn" type="button">Importar CSV</button>
     <input type="file" id="impFile" accept=".csv,text/csv" hidden>
@@ -180,7 +181,9 @@ function zip(files){
 }
 function buildXlsx(rows,ident){
   const LBL=["Pendente","Ótimo","Bom","Melhorar"],STY=[9,6,7,8];
-  const cs=(r,v,s)=>`<c r="${r}" t="inlineStr" s="${s}"><is><t xml:space="preserve">${esc(String(v))}</t></is></c>`;
+  // Textos em sharedStrings (formato padrão do Excel): abre igual no Excel, Google Planilhas, LibreOffice e Numbers.
+  const sst=[],sidx=new Map();
+  const cs=(r,v,s)=>{v=String(v);if(!sidx.has(v)){sidx.set(v,sst.length);sst.push(v)}return `<c r="${r}" t="s" s="${s}"><v>${sidx.get(v)}</v></c>`};
   const cn=(r,v,s,f)=>`<c r="${r}" s="${s}">${f?`<f>${esc(f)}</f>`:""}<v>${v}</v></c>`;
   const n=rows.length,last=4+n;
   const sd=[
@@ -197,7 +200,7 @@ function buildXlsx(rows,ident){
   k++;sd.push(`<row r="${k}">${cs("B"+k,"Refez · para rever",13)}${cn("C"+k,rows.filter(r=>r.r1).length,11,`COUNTIF(C$5:C$${last},"*REVER")`)}${cn("D"+k,rows.filter(r=>r.r2).length,11,`COUNTIF(D$5:D$${last},"*REVER")`)}</row>`);
   k++;sd.push(`<row r="${k}">${cs("B"+k,"Total de alunos",10)}${cn("C"+k,n,12,`COUNTA(B$5:B$${last})`)}${cn("D"+k,n,12,`COUNTA(B$5:B$${last})`)}</row>`);
   const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
-  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="6" customWidth="1"/><col min="2" max="2" width="38" customWidth="1"/><col min="3" max="4" width="19" customWidth="1"/></cols><sheetData>${sd.join("")}</sheetData><autoFilter ref="A4:D${last}"/><mergeCells count="2"><mergeCell ref="A1:D1"/><mergeCell ref="A2:D2"/></mergeCells><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/></worksheet>`;
+  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${NS}><dimension ref="A1:D${k}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="6" customWidth="1"/><col min="2" max="2" width="38" customWidth="1"/><col min="3" max="4" width="19" customWidth="1"/></cols><sheetData>${sd.join("")}</sheetData><autoFilter ref="A4:D${last}"/><mergeCells count="2"><mergeCell ref="A1:D1"/><mergeCell ref="A2:D2"/></mergeCells><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/></worksheet>`;
   const font=(c,b,sz=11,it)=>`<font>${b?"<b/>":""}${it?"<i/>":""}<sz val="${sz}"/>${c?`<color rgb="FF${c}"/>`:""}<name val="Calibri"/></font>`;
   const fill=c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`;
   const xf=(f,fi,b,c)=>`<xf numFmtId="0" fontId="${f}" fillId="${fi}" borderId="${b}" xfId="0" applyFont="1" applyFill="1" applyBorder="1"${c?' applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>':"/>"}`;
@@ -212,12 +215,15 @@ function buildXlsx(rows,ident){
     `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   const R="http://schemas.openxmlformats.org/officeDocument/2006/relationships",P="http://schemas.openxmlformats.org/package/2006/relationships",CT="application/vnd.openxmlformats-officedocument.spreadsheetml";
   return zip([
-    ["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CT}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${CT}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${CT}.styles+xml"/></Types>`],
-    ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CT}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${CT}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${CT}.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="${CT}.sharedStrings+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`],
+    ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="${R}/extended-properties" Target="docProps/app.xml"/></Relationships>`],
+    ["docProps/core.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc("Correção de Cursiva — saída "+ident.label)}</dc:title><dc:creator>Correção de Cursiva</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().replace(/\.\d+Z$/,"Z")}</dcterms:created></cp:coreProperties>`],
+    ["docProps/app.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Correção de Cursiva</Application></Properties>`],
     ["xl/workbook.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${NS} xmlns:r="${R}"><sheets><sheet name="Correção" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'Correção'!$A$4:$D$${last}</definedName></definedNames></workbook>`],
-    ["xl/_rels/workbook.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/_rels/workbook.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId3" Type="${R}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`],
     ["xl/styles.xml",styles],
-    ["xl/worksheets/sheet1.xml",sheet]
+    ["xl/worksheets/sheet1.xml",sheet],
+    ["xl/sharedStrings.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst ${NS} count="${sst.length}" uniqueCount="${sst.length}">${sst.map(t=>`<si><t xml:space="preserve">${esc(t)}</t></si>`).join("")}</sst>`]
   ]);
 }
 // Identificação da saída: data + número da saída no dia (01, 02, ...), contado neste aparelho.
@@ -237,6 +243,30 @@ $("xlsxBtn").onclick=()=>{
   a.download=`correcao-cursiva_${id.file}.xlsx`;a.click();
   showMsg(`Excel baixado: saída ${id.label}.`);
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+// Copiar tabela (HTML com cores + texto separado por tabulação) para colar no Google Planilhas.
+$("gsBtn").onclick=async()=>{
+  if(!rows.length){showMsg("Nenhum aluno para copiar.");return}
+  const id=nextExport();
+  const LBL=["Pendente","Ótimo","Bom","Melhorar"],BG=["#F2F2F2","#C6EFCE","#FFEB9C","#FFC7CE"],FG=["#7A7684","#006100","#9C5700","#9C0006"];
+  const val=(r,k)=>LBL[r[k]]+(r["r"+k.slice(1)]?" · REVER":"");
+  const st=(r,k)=>r["r"+k.slice(1)]?"background:#E4DFFF;color:#3B2DB0;font-weight:bold;text-align:center":`background:${BG[r[k]]};color:${FG[r[k]]};font-weight:bold;text-align:center`;
+  const th='style="background:#5B4BDB;color:#FFFFFF;font-weight:bold;text-align:center"';
+  const title=`Correção de Cursiva — saída ${id.label} · gerada em ${id.when} · ${rows.length} aluno(s)`;
+  const html=`<table><tr><td colspan="4" style="font-weight:bold">${esc(title)}</td></tr><tr><th ${th}>#</th><th ${th}>Aluno</th><th ${th}>Correção 1</th><th ${th}>Correção 2</th></tr>`+
+    rows.map((r,i)=>`<tr><td style="text-align:center">${i+1}</td><td>${esc(r.name)}</td><td style="${st(r,"c1")}">${val(r,"c1")}</td><td style="${st(r,"c2")}">${val(r,"c2")}</td></tr>`).join("")+"</table>";
+  const clean=s=>String(s).replace(/[\t\r\n]+/g," ");
+  const tsv=[title,["#","Aluno","Correção 1","Correção 2"].join("\t")].concat(rows.map((r,i)=>[i+1,clean(r.name),val(r,"c1"),val(r,"c2")].join("\t"))).join("\n");
+  let ok=false;
+  try{await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html],{type:"text/html"}),"text/plain":new Blob([tsv],{type:"text/plain"})})]);ok=true}catch(e){}
+  if(!ok){ // navegadores sem ClipboardItem: copia selecionando a tabela
+    const box=document.createElement("div");box.contentEditable="true";box.style.cssText="position:fixed;left:-9999px;top:0";box.innerHTML=html;document.body.appendChild(box);
+    const rg=document.createRange();rg.selectNodeContents(box);const sl=getSelection();sl.removeAllRanges();sl.addRange(rg);
+    try{ok=document.execCommand("copy")}catch(e){}
+    sl.removeAllRanges();box.remove();
+  }
+  if(!ok)try{await navigator.clipboard.writeText(tsv);ok=true}catch(e){}
+  showMsg(ok?`Copiado (saída ${id.label}). Abra uma planilha em branco no Google Planilhas, clique na célula A1 e cole (Ctrl+V).`:"Não foi possível copiar neste navegador. Use Baixar Excel e abra o arquivo no Google Planilhas.");
 };
 // Importar CSV (o mesmo formato do "Baixar CSV"). Nomes já existentes são atualizados.
 function parseCSV(txt){
