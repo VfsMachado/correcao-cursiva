@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Correção de Cursiva</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#faf7f2;--card:#fff;--ink:#2b2a33;--mut:#7a7684;--line:#e6e0d6;--acc:#5b4bdb;--accT:#fff;--red:#d9534f;--ylw:#e0a100;--grn:#2e9e5b;--head:#f1ece2}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17161c;--card:#222029;--ink:#f1eef7;--mut:#a09bb0;--line:#35323f;--acc:#8c80ff;--accT:#15131f;--red:#ef7b77;--ylw:#f0bf3a;--grn:#55c786;--head:#2b2833}}
+:root[data-theme="dark"]{--bg:#17161c;--card:#222029;--ink:#f1eef7;--mut:#a09bb0;--line:#35323f;--acc:#8c80ff;--accT:#15131f;--red:#ef7b77;--ylw:#f0bf3a;--grn:#55c786;--head:#2b2833}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+h1{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:1.7rem;margin:4px 0 2px}
+.sub{color:var(--mut);margin:0 0 14px}
+input,select,textarea,button{font:inherit;color:var(--ink)}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);border-color:transparent}
+.add{display:flex;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}
+.add input{flex:1}
+.btn{background:var(--acc);color:var(--accT);border:0;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+.links{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#bulk{display:none;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+#bulk textarea{min-height:110px;margin-bottom:8px}
+.stats{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px;flex:1 1 120px}
+.stat b{display:block;font-size:1.25rem}.stat span{color:var(--mut);font-size:.8rem}
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.hd,.tr{display:grid;grid-template-columns:28px minmax(0,1fr) 112px 112px 40px;gap:6px;align-items:center;padding:6px 8px}
+.hd{background:var(--head);font-weight:700;font-size:.85rem;color:var(--mut);position:sticky;top:0}
+.hd div:nth-child(3),.hd div:nth-child(4){text-align:center}
+.tr{border-top:1px solid var(--line)}
+.n{color:var(--mut);font-size:.8rem;text-align:center}
+.nm{border-color:transparent;background:transparent;padding:8px 6px;font-weight:600}
+.nm:focus{background:var(--card)}
+select{padding:8px 6px;font-size:.88rem;text-align:center;text-align-last:center;border-radius:20px;color:var(--mut)}
+select.l1{border-color:var(--red);color:var(--ink);background:color-mix(in srgb,var(--red) 14%,var(--card))}
+select.l2{border-color:var(--ylw);color:var(--ink);background:color-mix(in srgb,var(--ylw) 16%,var(--card))}
+select.l3{border-color:var(--grn);color:var(--ink);background:color-mix(in srgb,var(--grn) 16%,var(--card))}
+.del{background:transparent;border:1px solid transparent;color:var(--mut);border-radius:10px;padding:6px 0;cursor:pointer;font-size:1.1rem}
+.del.sure{background:var(--red);color:#fff;font-size:.72rem;font-weight:700;padding:8px 0}
+.empty{text-align:center;color:var(--mut);padding:32px 12px}
+.msg{background:color-mix(in srgb,var(--grn) 14%,var(--card));border:1px solid var(--grn);border-radius:12px;padding:10px 14px;margin:0 0 12px}
+.legend{color:var(--mut);font-size:.82rem;margin:10px 0 0}
+@media(max-width:420px){.hd,.tr{grid-template-columns:20px minmax(0,1fr) 92px 92px 36px;gap:4px;padding:6px 4px}select{font-size:.8rem;padding:8px 2px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Correção de Cursiva</h1>
+  <p class="sub">Nome dos alunos e as duas correções dos cadernos.</p>
+
+  <form class="add" onsubmit="return false">
+    <input type="text" id="newName" placeholder="Nome do aluno" autocomplete="off" maxlength="80">
+    <button class="btn" id="addBtn" type="button">+ Adicionar</button>
+  </form>
+  <div class="links">
+    <button class="btn ghost" id="bulkBtn" type="button">Colar lista de nomes</button>
+    <button class="btn ghost" id="csvBtn" type="button">Baixar CSV</button>
+    <button class="btn ghost" id="impBtn" type="button">Importar CSV</button>
+    <input type="file" id="impFile" accept=".csv,text/csv" hidden>
+  </div>
+  <p class="msg" id="msg" hidden></p>
+  <div id="bulk">
+    <textarea id="bulkTxt" placeholder="Um nome por linha&#10;Ana Clara&#10;João Pedro&#10;Maria Eduarda"></textarea>
+    <button class="btn" id="bulkAdd" type="button">Adicionar todos</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b id="s1">0 de 0</b><span>Correção 1 feita</span></div>
+    <div class="stat"><b id="s2">0 de 0</b><span>Correção 2 feita</span></div>
+  </div>
+
+  <div class="tbl">
+    <div class="hd"><div>#</div><div>Aluno</div><div>Correção 1</div><div>Correção 2</div><div></div></div>
+    <div id="list"></div>
+  </div>
+  <p class="legend">Toque na célula para marcar: 🟢 Ótimo · 🟡 Bom · 🔴 Melhorar. Célula vazia = ainda não corrigido.</p>
+</div>
+
+<script>
+const OPT=["—","🟢 Ótimo","🟡 Bom","🔴 Melhorar"];
+const CLS=[0,3,2,1]; // classe de cor por opção
+const KEY="cursiva-correcao-v2";
+let rows=[];
+try{rows=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){rows=[]}
+const $=id=>document.getElementById(id);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(rows))}catch(e){}};
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function stats(){
+  const t=rows.length;
+  $("s1").textContent=rows.filter(r=>r.c1).length+" de "+t;
+  $("s2").textContent=rows.filter(r=>r.c2).length+" de "+t;
+}
+function sel(r,k){return `<select data-k="${k}" class="l${CLS[r[k]]}">${OPT.map((o,i)=>`<option value="${i}"${r[k]===i?" selected":""}>${o}</option>`).join("")}</select>`}
+function render(){
+  const L=$("list");
+  if(!rows.length){L.innerHTML='<div class="empty">Nenhum aluno ainda.<br>Digite um nome acima e toque em Adicionar.</div>';stats();return}
+  L.innerHTML=rows.map((r,i)=>`<div class="tr" data-id="${r.id}"><div class="n">${i+1}</div><input class="nm" data-k="name" value="${esc(r.name)}" maxlength="80">${sel(r,"c1")}${sel(r,"c2")}<button class="del" data-del title="Excluir">🗑</button></div>`).join("");
+  stats();
+}
+function addNames(list){
+  list.forEach(n=>{n=n.trim();if(n)rows.push({id:uid(),name:n,c1:0,c2:0})});
+  rows.sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+  save();render();
+}
+function add(){
+  const v=$("newName").value.trim();
+  if(!v){$("newName").focus();return}
+  addNames([v]);$("newName").value="";$("newName").focus();
+}
+$("addBtn").onclick=add;
+$("newName").addEventListener("keydown",e=>{if(e.key==="Enter")add()});
+$("bulkBtn").onclick=()=>{const b=$("bulk");b.style.display=b.style.display==="block"?"none":"block"};
+$("bulkAdd").onclick=()=>{addNames($("bulkTxt").value.split(/\n/));$("bulkTxt").value="";$("bulk").style.display="none"};
+const L=$("list");
+const rowOf=el=>{const t=el.closest(".tr");return t&&rows.find(r=>r.id===t.dataset.id)};
+L.addEventListener("input",e=>{const r=rowOf(e.target);if(r&&e.target.dataset.k==="name"){r.name=e.target.value;save()}});
+L.addEventListener("change",e=>{
+  const r=rowOf(e.target);const k=e.target.dataset.k;
+  if(r&&(k==="c1"||k==="c2")){r[k]=+e.target.value;e.target.className="l"+CLS[r[k]];save();stats()}
+});
+let timer;
+L.addEventListener("click",e=>{
+  const b=e.target.closest("[data-del]");if(!b)return;
+  const r=rowOf(b);if(!r)return;
+  if(b.classList.contains("sure")){rows=rows.filter(x=>x.id!==r.id);save();render();return}
+  b.classList.add("sure");b.textContent="Excluir?";
+  clearTimeout(timer);timer=setTimeout(()=>{b.classList.remove("sure");b.textContent="🗑"},3000);
+});
+$("csvBtn").onclick=()=>{
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const t=i=>OPT[i].replace(/^\S+\s/,"").replace("—","");
+  const lines=[["Aluno","Correção 1","Correção 2"].map(q).join(";")].concat(rows.map(r=>[r.name,t(r.c1),t(r.c2)].map(q).join(";")));
+  const a=document.createElement("a");
+  a.href="data:text/csv;charset=utf-8,\uFEFF"+encodeURIComponent(lines.join("\n"));
+  a.download="correcao-cursiva.csv";a.click();
+};
+// Importar CSV (o mesmo formato do "Baixar CSV"). Nomes já existentes são atualizados.
+function parseCSV(txt){
+  txt=txt.replace(/^﻿/,"");
+  const sep=(txt.split("\n")[0].match(/;/g)||[]).length>=(txt.split("\n")[0].match(/,/g)||[]).length?";":",";
+  const out=[];let row=[],cur="",q=false;
+  for(let i=0;i<txt.length;i++){
+    const c=txt[i];
+    if(q){if(c==='"'){if(txt[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"')q=true;
+    else if(c===sep){row.push(cur);cur=""}
+    else if(c==="\n"||c==="\r"){if(c==="\r"&&txt[i+1]==="\n")i++;row.push(cur);out.push(row);row=[];cur=""}
+    else cur+=c;
+  }
+  if(cur||row.length){row.push(cur);out.push(row)}
+  return out.filter(r=>r.some(x=>x.trim()));
+}
+const norm=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
+function toOpt(s){
+  const v=norm(s.replace(/[^\p{L}\s]/gu,""));
+  if(!v)return 0;
+  if(v.startsWith("otim"))return 1;
+  if(v.startsWith("bom")||v.startsWith("boa"))return 2;
+  if(v.startsWith("melhor"))return 3;
+  return 0;
+}
+function showMsg(t){const m=$("msg");m.textContent=t;m.hidden=false;clearTimeout(showMsg.t);showMsg.t=setTimeout(()=>m.hidden=true,6000)}
+$("impBtn").onclick=()=>$("impFile").click();
+$("impFile").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const data=parseCSV(await f.text());e.target.value="";
+  if(data.length&&norm(data[0][0])==="aluno")data.shift();
+  let novos=0,atual=0;
+  data.forEach(c=>{
+    const name=(c[0]||"").trim();if(!name)return;
+    const c1=toOpt(c[1]||""),c2=toOpt(c[2]||"");
+    const ex=rows.find(r=>norm(r.name)===norm(name));
+    if(ex){if(c1)ex.c1=c1;if(c2)ex.c2=c2;atual++}
+    else{rows.push({id:uid(),name,c1,c2});novos++}
+  });
+  rows.sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+  save();render();
+  showMsg(`Importado: ${novos} aluno(s) novo(s), ${atual} atualizado(s).`);
+};
+render();
+</script>
+</body>
+</html>
