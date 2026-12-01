@@ -44,6 +44,13 @@ select.l3{border-color:var(--grn);color:var(--ink);background:color-mix(in srgb,
 .del.sure{background:var(--red);color:#fff;font-size:.72rem;font-weight:700;padding:8px 0}
 .empty{text-align:center;color:var(--mut);padding:32px 12px}
 .msg{background:color-mix(in srgb,var(--grn) 14%,var(--card));border:1px solid var(--grn);border-radius:12px;padding:10px 14px;margin:0 0 12px}
+.cell{display:flex;flex-direction:column;gap:4px;min-width:0}
+.rv{border:1px dashed var(--line);background:transparent;color:var(--mut);border-radius:20px;padding:3px 4px;font-size:.74rem;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv[hidden]{display:none}
+.rv.on{border:1px solid var(--acc);background:var(--acc);color:var(--accT);font-weight:700}
+.tr.rev{background:color-mix(in srgb,var(--acc) 7%,var(--card))}
+.stat.click{cursor:pointer;border-color:var(--acc)}
+.stat.click.active{background:var(--acc);color:var(--accT)}.stat.click.active span{color:var(--accT)}
 .legend{color:var(--mut);font-size:.82rem;margin:10px 0 0}
 @media(max-width:420px){.hd,.tr{grid-template-columns:20px minmax(0,1fr) 92px 92px 36px;gap:4px;padding:6px 4px}select{font-size:.8rem;padding:8px 2px}}
 </style>
@@ -73,13 +80,14 @@ select.l3{border-color:var(--grn);color:var(--ink);background:color-mix(in srgb,
   <div class="stats">
     <div class="stat"><b id="s1">0 de 0</b><span>Correção 1 feita</span></div>
     <div class="stat"><b id="s2">0 de 0</b><span>Correção 2 feita</span></div>
+    <div class="stat click" id="revStat" title="Mostrar só quem precisa de revisão"><b id="s3">0</b><span>Refizeram · para rever</span></div>
   </div>
 
   <div class="tbl">
     <div class="hd"><div>#</div><div>Aluno</div><div>Correção 1</div><div>Correção 2</div><div></div></div>
     <div id="list"></div>
   </div>
-  <p class="legend">Toque na célula para marcar: 🟢 Ótimo · 🟡 Bom · 🔴 Melhorar. Célula vazia = ainda não corrigido.</p>
+  <p class="legend">Toque na célula para marcar: 🟢 Ótimo · 🟡 Bom · 🔴 Melhorar. Célula vazia = ainda não corrigido.<br>Se o aluno refez o caderno depois da correção, toque em <b>↻ Refez?</b> embaixo da nota: fica marcado <b>↻ Rever</b> até você revisar. Ao trocar a nota, a marcação sai sozinha (ou toque de novo para tirar).</p>
 </div>
 
 <script>
@@ -96,12 +104,19 @@ function stats(){
   const t=rows.length;
   $("s1").textContent=rows.filter(r=>r.c1).length+" de "+t;
   $("s2").textContent=rows.filter(r=>r.c2).length+" de "+t;
+  const nr=rows.filter(r=>r.r1||r.r2).length;
+  $("s3").textContent=nr;
+  if(!nr&&onlyRev){onlyRev=false;render();return}
+  $("revStat").classList.toggle("active",onlyRev);
 }
+let onlyRev=false;
+function cell(r,k){const f="r"+k.slice(1);return `<div class="cell">${sel(r,k)}<button type="button" class="rv${r[f]?" on":""}" data-rv="${f}"${r[k]?"":" hidden"} title="O aluno refez o caderno depois desta correção">${r[f]?"↻ Rever":"↻ Refez?"}</button></div>`}
 function sel(r,k){return `<select data-k="${k}" class="l${CLS[r[k]]}">${OPT.map((o,i)=>`<option value="${i}"${r[k]===i?" selected":""}>${o}</option>`).join("")}</select>`}
 function render(){
   const L=$("list");
   if(!rows.length){L.innerHTML='<div class="empty">Nenhum aluno ainda.<br>Digite um nome acima e toque em Adicionar.</div>';stats();return}
-  L.innerHTML=rows.map((r,i)=>`<div class="tr" data-id="${r.id}"><div class="n">${i+1}</div><input class="nm" data-k="name" value="${esc(r.name)}" maxlength="80">${sel(r,"c1")}${sel(r,"c2")}<button class="del" data-del title="Excluir">🗑</button></div>`).join("");
+  const vis=onlyRev?rows.filter(r=>r.r1||r.r2):rows;
+  L.innerHTML=vis.map(r=>`<div class="tr${r.r1||r.r2?" rev":""}" data-id="${r.id}"><div class="n">${rows.indexOf(r)+1}</div><input class="nm" data-k="name" value="${esc(r.name)}" maxlength="80">${cell(r,"c1")}${cell(r,"c2")}<button class="del" data-del title="Excluir">🗑</button></div>`).join("");
   stats();
 }
 function addNames(list){
@@ -123,20 +138,24 @@ const rowOf=el=>{const t=el.closest(".tr");return t&&rows.find(r=>r.id===t.datas
 L.addEventListener("input",e=>{const r=rowOf(e.target);if(r&&e.target.dataset.k==="name"){r.name=e.target.value;save()}});
 L.addEventListener("change",e=>{
   const r=rowOf(e.target);const k=e.target.dataset.k;
-  if(r&&(k==="c1"||k==="c2")){r[k]=+e.target.value;e.target.className="l"+CLS[r[k]];save();stats()}
+  if(r&&(k==="c1"||k==="c2")){r[k]=+e.target.value;r["r"+k.slice(1)]=false;save();render()}
 });
 let timer;
 L.addEventListener("click",e=>{
+  const v=e.target.closest("[data-rv]");
+  if(v){const r=rowOf(v);if(r){r[v.dataset.rv]=!r[v.dataset.rv];save();render()}return}
   const b=e.target.closest("[data-del]");if(!b)return;
   const r=rowOf(b);if(!r)return;
   if(b.classList.contains("sure")){rows=rows.filter(x=>x.id!==r.id);save();render();return}
   b.classList.add("sure");b.textContent="Excluir?";
   clearTimeout(timer);timer=setTimeout(()=>{b.classList.remove("sure");b.textContent="🗑"},3000);
 });
+$("revStat").onclick=()=>{if(!rows.some(r=>r.r1||r.r2))return;onlyRev=!onlyRev;render()};
 $("csvBtn").onclick=()=>{
   const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
   const t=i=>OPT[i].replace(/^\S+\s/,"").replace("—","");
-  const lines=[["Aluno","Correção 1","Correção 2"].map(q).join(";")].concat(rows.map(r=>[r.name,t(r.c1),t(r.c2)].map(q).join(";")));
+  const y=b=>b?"Sim":"";
+  const lines=[["Aluno","Correção 1","Correção 2","Rever 1","Rever 2"].map(q).join(";")].concat(rows.map(r=>[r.name,t(r.c1),t(r.c2),y(r.r1),y(r.r2)].map(q).join(";")));
   const a=document.createElement("a");
   a.href="data:text/csv;charset=utf-8,\uFEFF"+encodeURIComponent(lines.join("\n"));
   a.download="correcao-cursiva.csv";a.click();
@@ -159,36 +178,37 @@ function zip(files){
   e.setUint32(12,cen.reduce((a,x)=>a+x.byteLength,0),true);e.setUint32(16,off,true);
   return new Blob([...loc,...cen,e],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
 }
-function buildXlsx(rows){
+function buildXlsx(rows,ident){
   const LBL=["Pendente","Ótimo","Bom","Melhorar"],STY=[9,6,7,8];
   const cs=(r,v,s)=>`<c r="${r}" t="inlineStr" s="${s}"><is><t xml:space="preserve">${esc(String(v))}</t></is></c>`;
   const cn=(r,v,s,f)=>`<c r="${r}" s="${s}">${f?`<f>${esc(f)}</f>`:""}<v>${v}</v></c>`;
   const n=rows.length,last=4+n;
   const sd=[
     `<row r="1" ht="26" customHeight="1">${cs("A1","Correção de Cursiva",1)}</row>`,
-    `<row r="2">${cs("A2",`Gerado em ${new Date().toLocaleDateString("pt-BR")} · ${n} aluno(s)`,2)}</row>`,
+    `<row r="2">${cs("A2",`Saída ${ident.label} · gerada em ${ident.when} · ${n} aluno(s)`,2)}</row>`,
     `<row r="4" ht="20" customHeight="1">${cs("A4","#",3)}${cs("B4","Aluno",3)}${cs("C4","Correção 1",3)}${cs("D4","Correção 2",3)}</row>`
   ];
-  rows.forEach((r,i)=>{const k=5+i;sd.push(`<row r="${k}">${cn("A"+k,i+1,4)}${cs("B"+k,r.name,5)}${cs("C"+k,LBL[r.c1],STY[r.c1])}${cs("D"+k,LBL[r.c2],STY[r.c2])}</row>`)});
+  rows.forEach((r,i)=>{const k=5+i;sd.push(`<row r="${k}">${cn("A"+k,i+1,4)}${cs("B"+k,r.name,5)}${cs("C"+k,LBL[r.c1]+(r.r1?" · REVER":""),r.r1?13:STY[r.c1])}${cs("D"+k,LBL[r.c2]+(r.r2?" · REVER":""),r.r2?13:STY[r.c2])}</row>`)});
   // Resumo com fórmulas: se a professora mudar uma célula no Excel, os totais acompanham.
   let k=last+2;
   sd.push(`<row r="${k}" ht="20" customHeight="1">${cs("B"+k,"Resumo",3)}${cs("C"+k,"Correção 1",3)}${cs("D"+k,"Correção 2",3)}</row>`);
   [1,2,3,0].forEach(o=>{k++;const cnt=c=>rows.filter(r=>r[c]===o).length;
-    sd.push(`<row r="${k}">${cs("B"+k,LBL[o],STY[o])}${cn("C"+k,cnt("c1"),11,`COUNTIF(C$5:C$${last},"${LBL[o]}")`)}${cn("D"+k,cnt("c2"),11,`COUNTIF(D$5:D$${last},"${LBL[o]}")`)}</row>`)});
+    sd.push(`<row r="${k}">${cs("B"+k,LBL[o],STY[o])}${cn("C"+k,cnt("c1"),11,`COUNTIF(C$5:C$${last},"${LBL[o]}*")`)}${cn("D"+k,cnt("c2"),11,`COUNTIF(D$5:D$${last},"${LBL[o]}*")`)}</row>`)});
+  k++;sd.push(`<row r="${k}">${cs("B"+k,"Refez · para rever",13)}${cn("C"+k,rows.filter(r=>r.r1).length,11,`COUNTIF(C$5:C$${last},"*REVER")`)}${cn("D"+k,rows.filter(r=>r.r2).length,11,`COUNTIF(D$5:D$${last},"*REVER")`)}</row>`);
   k++;sd.push(`<row r="${k}">${cs("B"+k,"Total de alunos",10)}${cn("C"+k,n,12,`COUNTA(B$5:B$${last})`)}${cn("D"+k,n,12,`COUNTA(B$5:B$${last})`)}</row>`);
   const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
-  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="6" customWidth="1"/><col min="2" max="2" width="38" customWidth="1"/><col min="3" max="4" width="16" customWidth="1"/></cols><sheetData>${sd.join("")}</sheetData><autoFilter ref="A4:D${last}"/><mergeCells count="2"><mergeCell ref="A1:D1"/><mergeCell ref="A2:D2"/></mergeCells><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/></worksheet>`;
+  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="6" customWidth="1"/><col min="2" max="2" width="38" customWidth="1"/><col min="3" max="4" width="19" customWidth="1"/></cols><sheetData>${sd.join("")}</sheetData><autoFilter ref="A4:D${last}"/><mergeCells count="2"><mergeCell ref="A1:D1"/><mergeCell ref="A2:D2"/></mergeCells><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/></worksheet>`;
   const font=(c,b,sz=11,it)=>`<font>${b?"<b/>":""}${it?"<i/>":""}<sz val="${sz}"/>${c?`<color rgb="FF${c}"/>`:""}<name val="Calibri"/></font>`;
   const fill=c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`;
   const xf=(f,fi,b,c)=>`<xf numFmtId="0" fontId="${f}" fillId="${fi}" borderId="${b}" xfId="0" applyFont="1" applyFill="1" applyBorder="1"${c?' applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>':"/>"}`;
   const bd=s=>`<${s} style="thin"><color rgb="FFBFBFBF"/></${s}>`;
   const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet ${NS}>`+
-    `<fonts count="9">${font()}${font("2B2A33",1,16)}${font("7A7684",0,10,1)}${font("FFFFFF",1)}${font("7A7684")}${font("006100",1)}${font("9C5700",1)}${font("9C0006",1)}${font("",1)}</fonts>`+
-    `<fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill("5B4BDB")}${fill("C6EFCE")}${fill("FFEB9C")}${fill("FFC7CE")}${fill("F2F2F2")}</fills>`+
+    `<fonts count="10">${font()}${font("2B2A33",1,16)}${font("7A7684",0,10,1)}${font("FFFFFF",1)}${font("7A7684")}${font("006100",1)}${font("9C5700",1)}${font("9C0006",1)}${font("",1)}${font("3B2DB0",1)}</fonts>`+
+    `<fills count="8"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill("5B4BDB")}${fill("C6EFCE")}${fill("FFEB9C")}${fill("FFC7CE")}${fill("F2F2F2")}${fill("E4DFFF")}</fills>`+
     `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${bd("left")}${bd("right")}${bd("top")}${bd("bottom")}<diagonal/></border></borders>`+
     `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`+
-    // 0 padrão,1 título,2 subtítulo,3 cabeçalho,4 nº,5 nome,6 ótimo,7 bom,8 melhorar,9 pendente,10 rótulo negrito,11 número,12 número negrito
-    `<cellXfs count="13">${xf(0,0,0)}${xf(1,0,0)}${xf(2,0,0)}${xf(3,2,1,1)}${xf(4,0,1,1)}${xf(0,0,1)}${xf(5,3,1,1)}${xf(6,4,1,1)}${xf(7,5,1,1)}${xf(4,6,1,1)}${xf(8,0,1)}${xf(0,0,1,1)}${xf(8,0,1,1)}</cellXfs>`+
+    // 0 padrão,1 título,2 subtítulo,3 cabeçalho,4 nº,5 nome,6 ótimo,7 bom,8 melhorar,9 pendente,10 rótulo negrito,11 número,12 número negrito,13 refez/rever
+    `<cellXfs count="14">${xf(0,0,0)}${xf(1,0,0)}${xf(2,0,0)}${xf(3,2,1,1)}${xf(4,0,1,1)}${xf(0,0,1)}${xf(5,3,1,1)}${xf(6,4,1,1)}${xf(7,5,1,1)}${xf(4,6,1,1)}${xf(8,0,1)}${xf(0,0,1,1)}${xf(8,0,1,1)}${xf(9,7,1,1)}</cellXfs>`+
     `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   const R="http://schemas.openxmlformats.org/officeDocument/2006/relationships",P="http://schemas.openxmlformats.org/package/2006/relationships",CT="application/vnd.openxmlformats-officedocument.spreadsheetml";
   return zip([
@@ -200,10 +220,22 @@ function buildXlsx(rows){
     ["xl/worksheets/sheet1.xml",sheet]
   ]);
 }
+// Identificação da saída: data + número da saída no dia (01, 02, ...), contado neste aparelho.
+function nextExport(){
+  const d=new Date(),p=x=>String(x).padStart(2,"0");
+  const day=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+  let c={};try{c=JSON.parse(localStorage.getItem("cursiva-saidas")||"{}")}catch(e){}
+  const n=(c.day===day?c.n:0)+1;
+  try{localStorage.setItem("cursiva-saidas",JSON.stringify({day,n}))}catch(e){}
+  const br=`${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()}`;
+  return{label:`${br} nº ${p(n)}`,when:`${br} às ${p(d.getHours())}:${p(d.getMinutes())}`,file:`${day}_saida-${p(n)}`,n};
+}
 $("xlsxBtn").onclick=()=>{
+  const id=nextExport();
   const a=document.createElement("a");
-  a.href=URL.createObjectURL(buildXlsx(rows));
-  a.download="correcao-cursiva.xlsx";a.click();
+  a.href=URL.createObjectURL(buildXlsx(rows,id));
+  a.download=`correcao-cursiva_${id.file}.xlsx`;a.click();
+  showMsg(`Excel baixado: saída ${id.label}.`);
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 // Importar CSV (o mesmo formato do "Baixar CSV"). Nomes já existentes são atualizados.
@@ -241,9 +273,11 @@ $("impFile").onchange=async e=>{
   data.forEach(c=>{
     const name=(c[0]||"").trim();if(!name)return;
     const c1=toOpt(c[1]||""),c2=toOpt(c[2]||"");
+    const yes=x=>["sim","s","x","ok","1","true","rever","refez"].includes(norm(x));
+    const r1=yes(c[3])||/rever|refez/.test(norm(c[1])),r2=yes(c[4])||/rever|refez/.test(norm(c[2]));
     const ex=rows.find(r=>norm(r.name)===norm(name));
-    if(ex){if(c1)ex.c1=c1;if(c2)ex.c2=c2;atual++}
-    else{rows.push({id:uid(),name,c1,c2});novos++}
+    if(ex){if(c1)ex.c1=c1;if(c2)ex.c2=c2;if(r1)ex.r1=true;if(r2)ex.r2=true;atual++}
+    else{rows.push({id:uid(),name,c1,c2,r1,r2});novos++}
   });
   rows.sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
   save();render();
