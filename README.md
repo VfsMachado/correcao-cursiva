@@ -6,7 +6,8 @@ Planilha simples para acompanhar a correção dos cadernos de cursiva: nome de c
 
 - **+ Adicionar** / **Colar lista de nomes**: cadastra alunos (a lista fica em ordem alfabética).
 - Toque na célula da correção para marcar o resultado.
-- **Baixar CSV**: salva uma cópia (abre no Excel / Google Planilhas).
+- **Baixar Excel**: planilha .xlsx formatada (cores por nota, cabeçalho fixo, filtro e resumo com totais).
+- **Baixar CSV**: salva uma cópia simples (é o formato aceito pelo **Importar CSV**).
 - **Importar CSV**: carrega um CSV no mesmo formato. Alunos que já existem são atualizados, e os novos são adicionados.
 
 ## Onde ficam os dados
